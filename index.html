@@ -165,6 +165,7 @@ progress{width:100%;height:10px}
 <li><b>Sprawdź tabelę</b> przed zapisem:
  <ul><li><b>Żółty wiersz</b> to nick, którego nie było w poprzednim odczycie. Jeśli to błąd odczytu, wpisz poprawny nick albo wybierz go z podpowiedzi. Jeśli to nowy gracz, zostaw.</li>
  <li>Dopisek <b>„odczytano: …”</b> oznacza, że aplikacja sama poprawiła literówkę w nicku na znany nick.</li>
+ <li>Aplikacja <b>zapamiętuje Twoje poprawki</b>. Jeśli raz zamienisz źle odczytany nick na właściwy, przy kolejnym takim samym błędzie poprawi go sama (u wszystkich, przy wspólnych danych).</li>
  <li>Brakuje kogoś? Kliknij <b>+ Dodaj gracza</b>. Ktoś jest podwójnie? Usuń wiersz przyciskiem ✕.</li></ul></li>
 <li>Kliknij <b>Zapisz odczyt</b>. Aplikacja przejdzie do raportu.</li>
 </ol>
@@ -234,6 +235,7 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.
 let snaps=store.get('jwa.snaps',[]);
 let seasons=store.get('jwa.seasons',[]);
 let threshold=store.get('jwa.threshold',4500);
+let aliases=store.get('jwa.aliases',{}); // zapamiętane poprawki: norm(jak odczytał OCR) -> poprawny nick
 let state={from:'',to:'',season:'',draft:store.get('jwa.draft',null)};
 const sortSnaps=()=>snaps.sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.createdAt||0)-(b.createdAt||0));
 const curSeason=()=>seasons[seasons.length-1];
@@ -304,6 +306,7 @@ function setSync(t,err){$('#sync').hidden=false;$('#synctxt').textContent=t;$('#
 function applyRemote(j){
   seasons=(j.seasons||[]).sort((a,b)=>String(a.start).localeCompare(String(b.start))||String(a.id).localeCompare(String(b.id)));
   snaps=j.snaps||[];threshold=+j.threshold||4500;
+  if(Array.isArray(j.aliases)){aliases={};for(const a of j.aliases)if(a&&a.from&&a.to)aliases[a.from]=a.to;store.set('jwa.aliases',aliases)}
   sortSnaps();if(snaps.length)ensureSeasons();else if(!seasons.some(s=>s.id===state.season))state.season=curSeason()?.id||'';
   store.set('jwa.snaps',snaps);store.set('jwa.seasons',seasons);store.set('jwa.threshold',threshold);
   $('#thr').value=threshold;renderAll();
@@ -451,9 +454,11 @@ function buildMembers(all){
   const out=[];
   for(const r of all){
     const dup=out.find(m=>norm(m.name)===norm(r.name)||(m.points===r.points&&(close(m.name,r.name)||!r.name||!m.name)));
-    if(dup){if(!dup.name&&r.name)dup.name=r.name;continue}
-    out.push({name:r.name||'',points:r.points,role:'',lastOnline:''});
+    if(dup){if(!dup.name&&r.name){dup.name=r.name;dup.ocr=r.name}continue}
+    out.push({name:r.name||'',ocr:r.name||'',points:r.points,role:'',lastOnline:''});
   }
+  // najpierw zapamiętane poprawki z wcześniejszych odczytów
+  for(const m of out){const a=aliases[norm(m.name)];if(a&&norm(a)!==norm(m.name)){m.fixed=m.name;m.name=a}}
   const last=snaps[snaps.length-1],roster=last?last.members.map(m=>m.name):[],used=new Set();
   for(const m of out){const k=norm(m.name);const ex=roster.find(n=>norm(n)===k);if(ex){m.name=ex;used.add(ex)}}
   for(const m of out){
@@ -520,8 +525,13 @@ $('#review').addEventListener('click',async e=>{
     const id='s'+Date.now();
     const snap={id,season:curSeason().id,date,label:$('#slabel').value.trim(),createdAt:Date.now(),members};
     snaps.push(snap);
+    // zapamiętaj poprawki nicków: jak odczytał OCR -> co zostało zapisane
+    const newAl=[];
+    for(const m of state.draft.members){const o=norm(m.ocr),n=String(m.name||'').trim();if(o&&n&&o!==norm(n))newAl.push({from:o,to:n})}
+    for(const a of newAl)aliases[a.from]=a.to;
+    store.set('jwa.aliases',aliases);
     t.disabled=true;$('#savemsg').textContent='Zapisuję…';
-    const ok=await persist({action:'put',seasons,snaps:[...extra,snap]});
+    const ok=await persist({action:'put',seasons,snaps:[...extra,snap],aliases:newAl});
     if(!ok){const m=$('#savemsg');if(m){m.textContent='Nie udało się zapisać. Odczyt czeka tutaj – spróbuj ponownie, gdy będzie internet.'}t.disabled=false;return}
     state.season=curSeason().id;
     state.draft=null;saveDraft();state.to=id;state.from='';
