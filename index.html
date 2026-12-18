@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a2a52">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sojusz JWA">
+<title>Sojusz JWA – monitor punktów</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e8f1fb,#061629);--card:light-dark(#ffffff,#0d2747);--ink:light-dark(#0a2240,#e7f0fb);--mute:light-dark(#4d6683,#95adc9);--line:light-dark(#cbdaeb,#1f4269);--blue:#1572c8;--gold:#f6b40e;--red:light-dark(#c2331f,#ff7c66);--ok:light-dark(#157a45,#52d48c);--warn:light-dark(#fff3cf,#3b3110)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num,.tab,summary{font-family:"Barlow Condensed",Barlow,sans-serif}
+header{background:linear-gradient(180deg,#0b3567,#0a2a52);color:#fff;padding:22px 16px 0;padding-top:max(22px,env(safe-area-inset-top))}
+header .in,main{max-width:900px;margin:0 auto}
+h1{margin:0;font-size:clamp(32px,7vw,46px);line-height:1.05}
+header p{margin:6px 0 14px;color:#b9cfe8}
+.tabs{display:flex;gap:4px}
+.tab{flex:1;min-height:48px;border:0;border-radius:10px 10px 0 0;background:#123f73;color:#b9cfe8;font-size:20px;font-weight:700;cursor:pointer}
+.tab[aria-selected=true]{background:var(--gold);color:#2a1d00}
+main{padding:16px 12px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+h2{margin:0 0 10px;font-size:26px;line-height:1.1}
+label{display:block;font-weight:600;margin:0 0 12px}
+input,select{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:disabled{opacity:.6}
+.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row>label{flex:1 1 140px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.stat .num{font-size:40px;font-weight:700;line-height:1}
+.stat span{display:block;color:var(--mute);font-size:14px}
+.bad .num{color:var(--red)}.good .num{color:var(--ok)}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ping{border-top:5px solid var(--red)}.okc{border-top:5px solid var(--ok)}
+.pl{list-style:none;margin:0;padding:0}
+.pl li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.pl li:last-child{border-bottom:0}
+.pl b{font-size:18px;overflow-wrap:anywhere}
+.pl small{color:var(--mute);grid-column:1}
+.pl .d{font-family:"Barlow Condensed",sans-serif;font-size:24px;font-weight:700;text-align:end;grid-row:1/3;grid-column:2;align-self:center}
+.bar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--red)}
+.okc .bar i{background:var(--ok)}
+.miss{color:var(--red);font-size:14px;font-weight:600}
+.note{background:var(--warn);border-radius:10px;padding:10px 12px;margin:0 0 12px}
+.muted,.empty{color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px;border-bottom:1px solid var(--line);text-align:start;vertical-align:middle}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td.r,th.r{text-align:end;white-space:nowrap}
+tr.warn td{background:var(--warn)}
+td input{margin:0;min-height:40px}
+td small{display:block;color:var(--mute);font-size:13px}
+.x{min-height:40px;padding:4px 12px}
+summary{cursor:pointer;font-size:24px;font-weight:700;min-height:44px;display:flex;align-items:center}
+.snap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.snap:last-child{border-bottom:0}
+.sh{font-family:"Barlow Condensed",sans-serif;font-size:20px;margin:14px 0 0;padding-bottom:4px;border-bottom:2px solid var(--gold)}
+.sh:first-child{margin-top:0}
+.sync{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;margin:0 0 12px;color:var(--mute);font-size:14px}.sync.err{color:var(--red);font-weight:600}
+.help ol,.help ul{margin:0;padding-left:22px}.help li{margin:6px 0}.help ul ul{margin-top:4px}.help p:last-child{margin-bottom:0}
+@media(max-width:400px){.tab{font-size:17px}}
+.pos{color:var(--ok)}.neg{color:var(--red)}
+#copied{color:var(--ok);font-weight:600}
+textarea{width:100%;min-height:220px;font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px}
+progress{width:100%;height:10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="in">
+<h1>Sojusz – monitor punktów</h1>
+<p>Alliance Championship · kto dowiózł minimum za turniej, a kogo trzeba zaczepić</p>
+<nav class="tabs" role="tablist">
+<button class="tab" role="tab" data-tab="raport" aria-selected="true">Raport</button>
+<button class="tab" role="tab" data-tab="odczyt" aria-selected="false">Odczyt</button>
+<button class="tab" role="tab" data-tab="historia" aria-selected="false">Historia</button>
+<button class="tab" role="tab" data-tab="pomoc" aria-selected="false">Pomoc</button>
+</nav>
+</div></header>
+<main>
+<p id="sync" class="sync" hidden><span id="synctxt"></span> <button id="syncbtn" class="x">Odśwież</button></p>
+
+<section id="raport" data-view>
+<div class="card">
+<div class="row">
+<label>Mistrzostwa <select id="season"></select></label>
+<button id="nsopen" style="flex:0 0 auto">+ Nowe mistrzostwa</button>
+</div>
+<div id="nspanel" class="note" hidden>
+<p style="margin-top:0"><b>Zacząć nowe mistrzostwa?</b> Punkty wszystkich graczy liczymy od zera. Poprzednie mistrzostwa zostają w historii i możesz do nich wrócić z listy powyżej.</p>
+<label>Data startu <input type="date" id="nsdate"></label>
+<p class="row" style="margin-bottom:0"><button id="nsok" class="primary">Zacznij nowe mistrzostwa</button><button id="nscancel">Anuluj</button></p>
+</div>
+<div class="row">
+<label>Od odczytu <select id="from"></select></label>
+<label>Do odczytu <select id="to"></select></label>
+<label style="flex:0 1 130px">Próg punktów <input id="thr" type="number" inputmode="numeric" min="0" step="100" value="4500"></label>
+</div>
+</div>
+<div id="rep"></div>
+</section>
+
+<section id="odczyt" data-view hidden>
+<div class="card">
+<h2>Wrzuć screeny listy Contributors</h2>
+<p class="muted">Przewiń listę w grze od góry do dołu i zrób screeny. Mogą na siebie nachodzić, bo duplikaty zostaną usunięte. Odczyt dzieje się w telefonie i trwa kilka sekund na screen.</p>
+<label>Screeny <input type="file" id="files" accept="image/*" multiple></label>
+<div class="row">
+<label>Data odczytu <input type="date" id="sdate"></label>
+<label>Opis (opcjonalnie) <input id="slabel" placeholder="np. po turnieju 2"></label>
+</div>
+<button id="read" class="primary">Odczytaj screeny</button>
+<p id="prog" class="muted" aria-live="polite"></p>
+<progress id="bar" max="1" value="0" hidden></progress>
+</div>
+<div id="review"></div>
+</section>
+
+<section id="historia" data-view hidden>
+<div class="card"><h2>Odczyty</h2><div id="snaplist"></div></div>
+<div class="card"><h2>Punkty graczy w kolejnych odczytach</h2><div id="matrix"></div></div>
+<div class="card"><h2>Wspólne dane</h2><div id="dbbox"></div></div>
+<div class="card"><h2>Kopia zapasowa</h2>
+<p class="muted" id="backupinfo">Dane są zapisane tylko w tej przeglądarce na tym telefonie. Co jakiś czas pobierz kopię. Plikiem możesz też przenieść dane na inny telefon albo przekazać je innej osobie.</p>
+<p class="row"><button id="export">Pobierz kopię (plik)</button>
+<label style="flex:1 1 220px;margin:0">Wczytaj kopię z pliku <input type="file" id="import" accept=".json,application/json"></label></p>
+<p id="impmsg" class="muted" aria-live="polite"></p>
+</div>
+</section>
+
+<section id="pomoc" data-view hidden>
+<div class="card help">
+<h2>Do czego to służy</h2>
+<p>Aplikacja pilnuje, czy każdy w sojuszu zrobił turniej w Alliance Championship. Porównuje punkty z dwóch momentów, np. sprzed turnieju i po nim. Kto zdobył mniej niż próg (domyślnie 4500 pkt), trafia na listę „Do zaczepienia”, którą jednym przyciskiem kopiujesz na Messengera.</p>
+<p>Działa w telefonie, bez konta i logowania. Jeśli u góry widać napis <b>„Wspólne dane”</b>, odczyty zapisują się we wspólnym arkuszu: każdy, kto ma link do aplikacji, widzi to samo i może dodawać odczyty. Bez tego napisu dane są tylko na tym telefonie.</p>
+</div>
+
+<div class="card help">
+<h2>1. Pierwsze uruchomienie</h2>
+<ol>
+<li><b>Otwórz prywatny link</b>, który dostałeś od lidera (np. na Messengerze). Na iPhonie otwórz go w Safari, a na Androidzie w Chrome.</li>
+<li><b>Na tym samym ekranie dodaj stronę do ekranu głównego</b>, żeby otwierać ją jak aplikację.
+ <ul><li>Android (Chrome): menu ⋮ → „Dodaj do ekranu głównego”.</li>
+ <li>iPhone (Safari): przycisk Udostępnij (kwadrat ze strzałką) → „Do ekranu początkowego”.</li></ul></li>
+<li><b>Od tej chwili otwieraj aplikację tylko ze skrótu.</b> Na iPhonie skrót ma osobną pamięć, oddzielną od Safari.</li>
+<li>U góry powinien być napis „Wspólne dane”. Jeśli go nie ma, wejdź w <b>Historia → Wspólne dane</b> i wklej adres od lidera. Jeśli aplikacja pokazuje „Wspólne dane” i są już odczyty, nic więcej nie trzeba. Jeśli dostałeś plik z danymi (.json), wejdź w <b>Historia → Wczytaj kopię z pliku</b>. W pozostałych przypadkach zacznij od pierwszego odczytu (punkt 2).</li>
+</ol>
+</div>
+
+<div class="card help">
+<h2>2. Po każdym turnieju: nowy odczyt</h2>
+<ol>
+<li>W grze otwórz <b>Alliance → Alliance Championship → Alliance Points</b>.</li>
+<li>Przewijaj listę <b>Contributors</b> od góry do samego dołu i rób screeny po kolei (przy 50 osobach wychodzi ok. 9 screenów). Screeny mogą na siebie nachodzić, bo powtórki zostaną usunięte.</li>
+<li>W aplikacji wejdź w <b>Odczyt</b>, wybierz wszystkie screeny naraz, ustaw datę i kliknij <b>Odczytaj screeny</b>. Za pierwszym razem pobiera się silnik rozpoznawania tekstu (kilka MB), więc najlepiej być na Wi-Fi.</li>
+<li><b>Sprawdź tabelę</b> przed zapisem:
+ <ul><li><b>Żółty wiersz</b> to nick, którego nie było w poprzednim odczycie. Jeśli to błąd odczytu, wpisz poprawny nick albo wybierz go z podpowiedzi. Jeśli to nowy gracz, zostaw.</li>
+ <li>Dopisek <b>„odczytano: …”</b> oznacza, że aplikacja sama poprawiła literówkę w nicku na znany nick.</li>
+ <li>Brakuje kogoś? Kliknij <b>+ Dodaj gracza</b>. Ktoś jest podwójnie? Usuń wiersz przyciskiem ✕.</li></ul></li>
+<li>Kliknij <b>Zapisz odczyt</b>. Aplikacja przejdzie do raportu.</li>
+</ol>
+</div>
+
+<div class="card help">
+<h2>3. Raport i Messenger</h2>
+<ul>
+<li>Raport porównuje dwa odczyty z tych samych mistrzostw. Domyślnie to dwa ostatnie, ale możesz wybrać inne w polach „Od odczytu” i „Do odczytu”.</li>
+<li><b>Do zaczepienia</b>: kto zdobył mniej niż próg i ile mu brakuje. <b>Dowieźli minimum</b>: lista do rozwinięcia na dole.</li>
+<li><b>Nowi</b> to gracze, których nie było w poprzednim odczycie. <b>Zniknęli z listy</b> to ci, którzy wyszli z sojuszu albo mają inaczej odczytany nick.</li>
+<li><b>Kopiuj podsumowanie</b> kopiuje gotowy tekst. Otwórz grupę na Messengerze, przytrzymaj palec w polu wiadomości i wybierz „Wklej”.</li>
+<li>Próg punktów zmienisz w polu „Próg punktów”. Aplikacja go zapamięta.</li>
+</ul>
+</div>
+
+<div class="card help">
+<h2>4. Nowe mistrzostwa (co 4–5 tygodni)</h2>
+<ul>
+<li>Gdy w grze startują nowe mistrzostwa, punkty wszystkich spadają do zera. W Raporcie kliknij <b>+ Nowe mistrzostwa</b>, ustaw datę startu i potwierdź.</li>
+<li>Aplikacja zapisze wszystkich z 0 pkt, więc już po pierwszym turnieju pokaże, kto dowiózł minimum.</li>
+<li>Jeśli zapomnisz kliknąć, przy zapisie odczytu z dużo niższymi punktami aplikacja sama zapyta, czy to nowe mistrzostwa.</li>
+<li>Stare mistrzostwa zostają. Wybierzesz je z listy „Mistrzostwa” na górze Raportu.</li>
+</ul>
+</div>
+
+<div class="card help">
+<h2>5. Kopia zapasowa</h2>
+<ul>
+<li>Przy wspólnych danych wszystko jest w arkuszu Google, więc kopia robi się sama. Po zapisie odczytu inni zobaczą go po odświeżeniu aplikacji (przycisk „Odśwież” u góry).</li>
+<li>Bez wspólnych danych dane są tylko w tym telefonie. Wyczyszczenie danych przeglądarki, usunięcie skrótu na iPhonie albo zmiana telefonu je kasuje.</li>
+<li>Co jakiś czas, np. raz na mistrzostwa, wejdź w <b>Historia → Pobierz kopię (plik)</b> i zachowaj plik, np. wyślij go sobie na Messengerze albo mailem.</li>
+<li>Na nowym telefonie albo u innej osoby: <b>Historia → Wczytaj kopię z pliku</b>.</li>
+</ul>
+</div>
+
+<div class="card help">
+<h2>Gdy coś nie działa</h2>
+<ul>
+<li><b>„Nie załadował się silnik OCR”</b>: sprawdź internet i odśwież stronę.</li>
+<li><b>Zły odczyt punktów albo nicku</b>: popraw go ręcznie w tabeli przed zapisem. Zapisany odczyt możesz też usunąć w Historii i zrobić jeszcze raz.</li>
+<li><b>Nic nie odczytano ze screena</b>: upewnij się, że to ekran Contributors z Alliance Points, cały, nieprzycięty.</li>
+<li><b>„Nie udało się pobrać / zapisać wspólnych danych”</b>: sprawdź internet i kliknij „Odśwież”. Odczyt, który nie zapisał się, czeka w zakładce Odczyt.</li>
+<li><b>Odczyt trwa długo</b>: to normalne na starszym telefonie, nawet około 1 minuty dla 9 screenów. Nie zamykaj aplikacji w tym czasie.</li>
+</ul>
+</div>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="ocr.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=n=>String(n||'').toLowerCase().replace(/rn/g,'m').replace(/[il1|!]/g,'l').replace(/0/g,'o').replace(/[^\p{L}\p{N}]/gu,'');
+const fmt=n=>n==null||n===''?'–':Number(n).toLocaleString('pl-PL');
+const sgn=n=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const snapName=s=>s.date+(s.label?' · '+s.label:'');
+const dd=s=>s.slice(8,10)+'.'+s.slice(5,7);
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const close=(a,b)=>{const x=norm(a),y=norm(b);return lev(x,y)<=Math.max(2,Math.round(Math.max(x.length,y.length)*0.35))};
+
+/* ---------- dane w przeglądarce ---------- */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+let snaps=store.get('jwa.snaps',[]);
+let seasons=store.get('jwa.seasons',[]);
+let threshold=store.get('jwa.threshold',4500);
+let state={from:'',to:'',season:'',draft:store.get('jwa.draft',null)};
+const sortSnaps=()=>snaps.sort((a,b)=>String(a.date).localeCompare(String(b.date))||(a.createdAt||0)-(b.createdAt||0));
+const curSeason=()=>seasons[seasons.length-1];
+const seasonSnaps=id=>snaps.filter(s=>s.season===id);
+const ddy=s=>dd(s)+'.'+s.slice(0,4);
+// każdy odczyt należy do jakichś mistrzostw; stare dane bez mistrzostw trafiają do bieżących
+function ensureSeasons(){
+  if(!seasons.length)seasons=[{id:'m1',name:'Mistrzostwa od '+ddy(snaps[0]?.date||today()),start:snaps[0]?.date||today()}];
+  const ids=new Set(seasons.map(s=>s.id));
+  for(const s of snaps)if(!ids.has(s.season))s.season=curSeason().id;
+  if(!seasons.some(s=>s.id===state.season))state.season=curSeason().id;
+}
+const saveSnaps=()=>{sortSnaps();ensureSeasons();if(!store.set('jwa.snaps',snaps)||!store.set('jwa.seasons',seasons))alertMsg('Nie udało się zapisać danych w przeglądarce.')};
+function startSeason(date){
+  const id='m'+Date.now();
+  const roster=snaps[snaps.length-1]?.members||[];
+  seasons.push({id,name:'Mistrzostwa od '+ddy(date),start:date});
+  // odczyt startowy: wszyscy z ostatniej listy z zerem punktów, żeby pierwszy turniej miał punkt odniesienia
+  const added=[];
+  if(roster.length){const z={id:'s'+Date.now(),season:id,date,label:'start – 0 pkt',createdAt:Date.now(),members:roster.map(m=>({...m,points:0}))};snaps.push(z);added.push(z)}
+  state.season=id;state.from='';state.to='';
+  return added;
+}
+
+/* ---------- wspólne dane (arkusz Google) ---------- */
+// adres wspólnego arkusza: z prywatnego linku (?db=...) albo wpisany w Historii; nigdy w plikach strony
+const DBRE=/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+{const q=new URLSearchParams(location.search).get('db');if(q&&DBRE.test(q.trim()))store.set('jwa.db',q.trim())}
+const DB=String(store.get('jwa.db','')||'').trim();
+const remote=DBRE.test(DB);
+const inviteLink=()=>location.origin+location.pathname+'?db='+encodeURIComponent(DB);
+function renderDb(){
+  const b=$('#dbbox');
+  b.innerHTML=remote
+    ?`<p>Ten telefon jest połączony ze wspólnym arkuszem. Żeby dać dostęp innej osobie, wyślij jej prywatny link (np. na Messengerze). Nie publikuj go nigdzie publicznie.</p>
+      <p class="row"><button id="dbcopy" class="primary">Kopiuj link dla innych</button><button id="dbout">Odłącz ten telefon</button></p>
+      <textarea id="dblink" readonly hidden style="min-height:90px"></textarea><p id="dbmsg" class="muted" aria-live="polite"></p>`
+    :`<p class="muted">Jeśli dostałeś od lidera prywatny link do aplikacji, otwórz go, a połączenie ustawi się samo. Możesz też wkleić tu adres wspólnych danych.</p>
+      <label>Adres wspólnych danych (kończy się na /exec) <input id="dbin" inputmode="url" autocomplete="off"></label>
+      <button id="dbgo" class="primary">Połącz</button><p id="dbmsg" class="muted" aria-live="polite"></p>`;
+}
+$('#dbbox').addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.id==='dbgo'){
+    const v=$('#dbin').value.trim();
+    if(!DBRE.test(v)){$('#dbmsg').textContent='To nie wygląda na adres arkusza. Powinien zaczynać się od https://script.google.com/macros/s/ i kończyć na /exec.';return}
+    store.set('jwa.db',v);location.href=location.pathname+'?db='+encodeURIComponent(v)+'#raport';
+  }
+  if(t.id==='dbcopy'){
+    const link=inviteLink(),ta=$('#dblink');ta.value=link;
+    try{await navigator.clipboard.writeText(link);ta.hidden=true;$('#dbmsg').textContent='Skopiowano link. Wklej go osobie, która ma mieć dostęp.'}
+    catch(_){ta.hidden=false;ta.select();$('#dbmsg').textContent='Zaznacz i skopiuj link poniżej.'}
+  }
+  if(t.id==='dbout'){
+    if(t.dataset.armed!=='1'){t.dataset.armed='1';t.textContent='Na pewno odłączyć?';return}
+    try{localStorage.removeItem('jwa.db')}catch(_){}
+    location.href=location.pathname+'#historia';
+  }
+});
+async function api(body){
+  const r=body?await fetch(DB,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
+              :await fetch(DB+(DB.includes('?')?'&':'?')+'t='+Date.now());
+  const j=await r.json();
+  if(!j||!j.ok)throw new Error((j&&j.error)||'brak odpowiedzi');
+  return j;
+}
+function setSync(t,err){$('#sync').hidden=false;$('#synctxt').textContent=t;$('#sync').classList.toggle('err',!!err)}
+function applyRemote(j){
+  seasons=(j.seasons||[]).sort((a,b)=>String(a.start).localeCompare(String(b.start))||String(a.id).localeCompare(String(b.id)));
+  snaps=j.snaps||[];threshold=+j.threshold||4500;
+  sortSnaps();if(snaps.length)ensureSeasons();else if(!seasons.some(s=>s.id===state.season))state.season=curSeason()?.id||'';
+  store.set('jwa.snaps',snaps);store.set('jwa.seasons',seasons);store.set('jwa.threshold',threshold);
+  $('#thr').value=threshold;renderAll();
+  const d=new Date();setSync('Wspólne dane · odświeżono '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'));
+}
+let lastRefresh=0;
+async function refresh(){
+  if(!remote)return;
+  lastRefresh=Date.now();setSync('Pobieram wspólne dane…');
+  try{applyRemote(await api())}catch(e){setSync('Nie udało się pobrać wspólnych danych. Pokazuję ostatnio pobrane. Sprawdź internet i kliknij Odśwież. Jeśli to nie pomoże, lider musi sprawdzić w Apps Script, czy „Kto ma dostęp” to „Każdy”.',true)}
+}
+// zapis: lokalnie albo we wspólnym arkuszu; przy błędzie wraca do stanu z arkusza
+async function persist(op){
+  if(!remote){saveSnaps();store.set('jwa.threshold',threshold);return true}
+  setSync('Zapisuję we wspólnych danych…');
+  try{applyRemote(await api(op));return true}
+  catch(e){
+    // cofnij zmianę: weź stan z arkusza, a bez internetu ostatnio pobrany
+    try{applyRemote(await api())}catch(_){snaps=store.get('jwa.snaps',[]);seasons=store.get('jwa.seasons',[]);threshold=store.get('jwa.threshold',4500);$('#thr').value=threshold;renderAll()}
+    setSync('Nie udało się zapisać we wspólnych danych. Sprawdź internet i spróbuj jeszcze raz.',true);return false}
+}
+const saveDraft=()=>store.set('jwa.draft',state.draft);
+function alertMsg(t){const p=$('#prog');p.textContent=t}
+sortSnaps();
+if(snaps.length)ensureSeasons();
+$('#thr').value=threshold;
+
+/* ---------- zakładki ---------- */
+function setTab(t){
+  if(!['raport','odczyt','historia','pomoc'].includes(t))t='raport';
+  document.querySelectorAll('[data-view]').forEach(s=>s.hidden=s.id!==t);
+  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
+  if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
+}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+addEventListener('hashchange',()=>setTab(location.hash.slice(1)));
+
+/* ---------- raport ---------- */
+function fillSelects(){
+  $('#season').innerHTML=[...seasons].reverse().map(s=>`<option value="${esc(s.id)}">${esc(s.name)}${s===curSeason()?' (bieżące)':''}</option>`).join('');
+  $('#season').value=state.season;
+  const list=seasonSnaps(state.season);
+  const opts=list.map(s=>`<option value="${esc(s.id)}">${esc(snapName(s))}</option>`).reverse().join('');
+  $('#from').innerHTML=opts;$('#to').innerHTML=opts;
+  const ids=list.map(s=>s.id);
+  if(!ids.includes(state.to))state.to=ids[ids.length-1]||'';
+  if(!ids.includes(state.from)||state.from===state.to){const i=ids.indexOf(state.to);state.from=ids[Math.max(0,i-1)]||''}
+  $('#from').value=state.from;$('#to').value=state.to;
+}
+$('#season').addEventListener('change',e=>{state.season=e.target.value;state.from='';state.to='';renderAll()});
+$('#nsopen').addEventListener('click',()=>{$('#nsdate').value=today();$('#nspanel').hidden=false});
+$('#nscancel').addEventListener('click',()=>{$('#nspanel').hidden=true});
+$('#nsok').addEventListener('click',async e=>{
+  e.target.disabled=true;const added=startSeason($('#nsdate').value||today());
+  const ok=await persist({action:'put',seasons,snaps:added});e.target.disabled=false;
+  if(ok)$('#nspanel').hidden=true;renderAll();
+});
+$('#from').addEventListener('change',e=>{state.from=e.target.value;renderReport()});
+$('#to').addEventListener('change',e=>{state.to=e.target.value;renderReport()});
+$('#thr').addEventListener('change',e=>{const v=parseInt(e.target.value,10);if(!(v>=0))return;threshold=v;renderReport();renderHistory();persist({action:'setThreshold',value:v})});
+
+function renderReport(){
+  const el=$('#rep');
+  const list=seasonSnaps(state.season);
+  if(!snaps.length){el.innerHTML='<div class="card"><p class="empty">Brak odczytów. Zacznij od zakładki „Odczyt” albo wczytaj plik z danymi w zakładce Historia → Kopia zapasowa. Instrukcja jest w zakładce Pomoc.</p></div>';return}
+  if(!list.length){el.innerHTML='<div class="card"><p class="empty">W tych mistrzostwach nie ma jeszcze odczytów. Po pierwszym turnieju wrzuć screeny w zakładce „Odczyt”.</p></div>';return}
+  if(list.length<2&&!list[0].members.some(m=>m.points>0)){el.innerHTML='<div class="card"><p class="empty">Nowe mistrzostwa rozpoczęte, wszyscy mają 0 pkt. Po pierwszym turnieju wrzuć screeny w zakładce „Odczyt”, a pokażę, kto dowiózł minimum.</p></div>';return}
+  if(list.length<2){el.innerHTML=`<div class="card"><p class="empty">W tych mistrzostwach jest jeden odczyt (${esc(snapName(list[0]))}, ${list[0].members.length} graczy). Po kolejnym turnieju wrzuć nowe screeny, a pokażę przyrosty i listę do zaczepienia.</p></div>`;return}
+  const A=snaps.find(s=>s.id===state.from),B=snaps.find(s=>s.id===state.to);
+  if(!A||!B){el.innerHTML='';return}
+  if(A.id===B.id){el.innerHTML='<div class="card"><p class="empty">Wybierz dwa różne odczyty.</p></div>';return}
+  const base=new Map(A.members.map(m=>[norm(m.name),m]));
+  const cur=new Set(B.members.map(m=>norm(m.name)));
+  const rows=B.members.map(m=>{const p=base.get(norm(m.name));return{...m,prev:p?p.points:null,d:p?m.points-p.points:null}});
+  const low=rows.filter(r=>r.d!=null&&r.d<threshold).sort((a,b)=>a.d-b.d);
+  const ok=rows.filter(r=>r.d!=null&&r.d>=threshold).sort((a,b)=>b.d-a.d);
+  const nw=rows.filter(r=>r.d==null);
+  const gone=A.members.filter(m=>!cur.has(norm(m.name)));
+  const neg=rows.filter(r=>r.d<0).length;
+  const li=(r,low)=>{
+    const pct=Math.max(0,Math.min(100,r.d/threshold*100));
+    const info=[r.role,r.lastOnline?'last online '+r.lastOnline:''].filter(Boolean).join(' · ');
+    return `<li><b>${esc(r.name)}</b><small>${esc(info?info+' · ':'')}${fmt(r.prev)} → ${fmt(r.points)}</small><span class="d ${r.d<0?'neg':''}">${sgn(r.d)}</span>
+    <div class="bar"><i style="width:${pct}%"></i></div>${low?`<small class="miss">brakuje ${fmt(threshold-r.d)}</small>`:''}</li>`;
+  };
+  el.innerHTML=`${A.date>B.date?'<p class="note">Odczyt „Od” jest późniejszy niż „Do”. Zamień je, żeby przyrosty miały sens.</p>':''}
+  ${neg>rows.length/3?'<p class="note">Punkty wielu graczy spadły. To pewnie nowe mistrzostwa: usuń ostatni odczyt w Historii, kliknij „+ Nowe mistrzostwa” i wczytaj screeny jeszcze raz.</p>':''}
+  <div class="stats">
+   <div class="stat bad"><div class="num">${low.length}</div><span>do zaczepienia</span></div>
+   <div class="stat good"><div class="num">${ok.length}</div><span>dowiozło ≥ ${fmt(threshold)}</span></div>
+   <div class="stat"><div class="num">${nw.length}</div><span>nowi w sojuszu</span></div>
+   <div class="stat"><div class="num">${gone.length}</div><span>zniknęli z listy</span></div>
+  </div>
+  <div class="card ping"><h2>Do zaczepienia: przyrost poniżej ${fmt(threshold)}</h2>
+   ${low.length?`<p class="row"><button id="copysum" class="primary">Kopiuj podsumowanie</button><button id="copy">Kopiuj same nicki</button><span id="copied" aria-live="polite"></span></p>
+   <textarea id="pingtxt" readonly hidden></textarea>
+   <ul class="pl">${low.map(r=>li(r,true)).join('')}</ul>`:'<p class="empty">Wszyscy dowieźli minimum.</p>'}
+  </div>
+  ${nw.length?`<div class="card"><h2>Nowi, bez wcześniejszego odczytu</h2><ul class="pl">${nw.map(r=>`<li><b>${esc(r.name)}</b><small>${esc(r.role||'')}</small><span class="d">${fmt(r.points)}</span></li>`).join('')}</ul></div>`:''}
+  ${gone.length?`<div class="card"><h2>Zniknęli z listy</h2><ul class="pl">${gone.map(m=>`<li><b>${esc(m.name)}</b><small>ostatnio ${fmt(m.points)} pkt</small></li>`).join('')}</ul></div>`:''}
+  <div class="card okc"><details><summary>Dowieźli minimum (${ok.length})</summary><ul class="pl">${ok.map(r=>li(r,false)).join('')}</ul></details></div>`;
+  const copyTxt=async txt=>{
+    const t=$('#pingtxt');t.value=txt;
+    try{await navigator.clipboard.writeText(txt);t.hidden=true;$('#copied').textContent='Skopiowano – wklej na Messengerze'}
+    catch(e){t.hidden=false;t.select();$('#copied').textContent='Zaznacz i skopiuj tekst poniżej'}
+  };
+  $('#copy')?.addEventListener('click',()=>copyTxt(`Turniej: brakuje minimum ${threshold} pkt → `+low.map(r=>'@'+r.name).join(' ')));
+  $('#copysum')?.addEventListener('click',()=>copyTxt([
+    `🦖 Alliance Championship – podsumowanie (${dd(A.date)} → ${dd(B.date)})`,
+    `Minimum za turniej: ${fmt(threshold)} pkt`,'',
+    `❗ Poniżej minimum (${low.length}):`,
+    ...low.map(r=>`• ${r.name}: ${sgn(r.d)} (brakuje ${fmt(threshold-r.d)})`),'',
+    `✅ Minimum dowiozło: ${ok.length} graczy`,
+    ...(nw.length?[`👋 Nowi: ${nw.map(r=>r.name).join(', ')}`]:[]),
+    ...(gone.length?[`🚪 Zniknęli z listy: ${gone.map(m=>m.name).join(', ')}`]:[])
+  ].join('\n')));
+}
+
+/* ---------- nowy odczyt ---------- */
+$('#sdate').value=today();
+$('#read').addEventListener('click',async()=>{
+  const files=[...$('#files').files],prog=$('#prog'),bar=$('#bar');
+  if(!files.length){prog.textContent='Najpierw wybierz screeny.';return}
+  if(typeof JWA_OCR==='undefined'||typeof Tesseract==='undefined'){prog.textContent='Nie załadował się silnik OCR. Sprawdź internet i odśwież stronę.';return}
+  $('#read').disabled=true;bar.hidden=false;bar.value=0;
+  const all=[],errors=[];
+  for(let i=0;i<files.length;i++){
+    prog.textContent=`Odczytuję screen ${i+1} z ${files.length}…`;
+    try{
+      const rows=await JWA_OCR.read(files[i],t=>prog.textContent=t);
+      if(!rows.length)errors.push(i+1);
+      rows.forEach(r=>all.push(r));
+    }catch(e){errors.push(i+1)}
+    bar.value=(i+1)/files.length;
+  }
+  bar.hidden=true;$('#read').disabled=false;
+  state.draft={members:buildMembers(all),errors};
+  saveDraft();
+  prog.textContent=`Gotowe: ${state.draft.members.length} graczy z ${files.length} screenów. Sprawdź tabelę i zapisz.`;
+  renderReview();
+});
+
+// usuń powtórki z nachodzących screenów i dopasuj nicki do poprzedniego odczytu
+function buildMembers(all){
+  const out=[];
+  for(const r of all){
+    const dup=out.find(m=>norm(m.name)===norm(r.name)||(m.points===r.points&&(close(m.name,r.name)||!r.name||!m.name)));
+    if(dup){if(!dup.name&&r.name)dup.name=r.name;continue}
+    out.push({name:r.name||'',points:r.points,role:'',lastOnline:''});
+  }
+  const last=snaps[snaps.length-1],roster=last?last.members.map(m=>m.name):[],used=new Set();
+  for(const m of out){const k=norm(m.name);const ex=roster.find(n=>norm(n)===k);if(ex){m.name=ex;used.add(ex)}}
+  for(const m of out){
+    if(used.has(m.name)||!roster.length)continue;
+    let best=null,bd=1e9;
+    for(const n of roster){if(used.has(n))continue;const d=lev(norm(n),norm(m.name));if(d<bd){bd=d;best=n}}
+    if(best&&m.name&&close(best,m.name)){m.fixed=m.name;m.name=best;used.add(best)}
+  }
+  const seen=new Set();
+  return out.filter(m=>{const k=norm(m.name);if(k&&seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>b.points-a.points);
+}
+
+function renderReview(){
+  const d=state.draft,el=$('#review');
+  if(!d){el.innerHTML='';return}
+  const last=snaps[snaps.length-1];
+  const known=new Set((last?.members||[]).map(m=>norm(m.name)));
+  const sum=d.members.reduce((a,m)=>a+(+m.points||0),0);
+  const fixed=d.members.filter(m=>m.fixed).length;
+  el.innerHTML=`<div class="card"><h2>Sprawdź odczyt</h2>
+  <p>${d.members.length} graczy · suma ${fmt(sum)}${fixed?` · ${fixed} nicków poprawionych automatycznie`:''}</p>
+  ${d.errors?.length?`<p class="note">Nic nie odczytano ze screenów nr ${d.errors.join(', ')}. Dodaj brakujących graczy ręcznie albo wczytaj te screeny jeszcze raz.</p>`:''}
+  ${last?'<p class="muted">Żółte wiersze to nicki, których nie było w poprzednim odczycie. Jeśli to błąd odczytu, wybierz właściwy nick z podpowiedzi. Jeśli to nowy gracz, zostaw.</p>':'<p class="muted">To pierwszy odczyt, więc nie mam z czym porównać nicków. Przejrzyj je uważnie.</p>'}
+  <datalist id="prevnames">${(last?.members||[]).map(m=>`<option value="${esc(m.name)}">`).join('')}</datalist>
+  <div class="scroll"><table><thead><tr><th>#</th><th>Nick</th><th class="r">Punkty</th><th></th></tr></thead><tbody>
+  ${d.members.map((m,i)=>`<tr class="${last&&!known.has(norm(m.name))||!m.name?'warn':''}"><td>${i+1}</td>
+   <td><input data-i="${i}" data-f="name" value="${esc(m.name)}" list="prevnames" aria-label="Nick ${i+1}">${m.fixed?`<small>odczytano: ${esc(m.fixed)}</small>`:''}</td>
+   <td class="r"><input data-i="${i}" data-f="points" type="number" inputmode="numeric" value="${esc(m.points)}" style="width:110px" aria-label="Punkty ${i+1}"></td>
+   <td><button class="x" data-del="${i}" aria-label="Usuń wiersz ${i+1}">✕</button></td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="row"><button id="addrow">+ Dodaj gracza</button><button id="save" class="primary">Zapisz odczyt</button><button id="drop">Odrzuć</button></p>
+  <p id="savemsg" class="muted" aria-live="polite"></p></div>`;
+}
+$('#review').addEventListener('input',e=>{
+  const t=e.target,i=+t.dataset.i,f=t.dataset.f;
+  if(!f||!state.draft)return;
+  state.draft.members[i][f]=f==='points'?(parseInt(t.value,10)||0):t.value;
+  saveDraft();
+  if(f==='name'){const last=snaps[snaps.length-1];const known=new Set((last?.members||[]).map(m=>norm(m.name)));t.closest('tr').className=(last&&!known.has(norm(t.value)))||!t.value.trim()?'warn':''}
+});
+$('#review').addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t||!state.draft)return;
+  if(t.dataset.del!=null){state.draft.members.splice(+t.dataset.del,1);saveDraft();renderReview();return}
+  if(t.id==='addrow'){state.draft.members.push({name:'',points:0,role:'',lastOnline:''});saveDraft();renderReview();const ins=document.querySelectorAll('#review input[data-f=name]');ins[ins.length-1]?.focus();return}
+  if(t.id==='drop'){state.draft=null;saveDraft();$('#prog').textContent='';renderReview();return}
+  if(t.id==='save'||t.id==='savenew'||t.id==='savesame'){
+    const members=state.draft.members.filter(m=>String(m.name).trim()).map(m=>({name:String(m.name).trim(),role:m.role||'',lastOnline:m.lastOnline||'',points:+m.points||0}));
+    const keys=new Set();
+    for(const m of members){const k=norm(m.name);if(keys.has(k)){$('#savemsg').textContent=`Nick „${m.name}” występuje dwa razy. Usuń duplikat.`;return}keys.add(k)}
+    const date=$('#sdate').value||today();
+    // spadek punktów u większości graczy = reset, czyli nowe mistrzostwa
+    const prev=snaps.length?seasonSnaps(curSeason().id).filter(s=>s.members.some(m=>m.points>0)).pop():null;
+    if(t.id==='save'&&prev){
+      const pm=new Map(prev.members.map(m=>[norm(m.name),m.points]));let both=0,down=0;
+      for(const m of members){const p=pm.get(norm(m.name));if(p!=null){both++;if(m.points<p)down++}}
+      if(both&&down>both/2){
+        $('#savemsg').innerHTML=`<b>U ${down} z ${both} graczy punktów jest mniej niż w ostatnim odczycie.</b> Wygląda na to, że zaczęły się nowe mistrzostwa.
+        <span class="row" style="margin-top:8px"><button id="savenew" class="primary">Zapisz jako nowe mistrzostwa</button><button id="savesame">Zapisz w obecnych</button></span>`;
+        return;
+      }
+    }
+    const extra=t.id==='savenew'?startSeason(date):[];
+    ensureSeasons();
+    const id='s'+Date.now();
+    const snap={id,season:curSeason().id,date,label:$('#slabel').value.trim(),createdAt:Date.now(),members};
+    snaps.push(snap);
+    t.disabled=true;$('#savemsg').textContent='Zapisuję…';
+    const ok=await persist({action:'put',seasons,snaps:[...extra,snap]});
+    if(!ok){const m=$('#savemsg');if(m){m.textContent='Nie udało się zapisać. Odczyt czeka tutaj – spróbuj ponownie, gdy będzie internet.'}t.disabled=false;return}
+    state.season=curSeason().id;
+    state.draft=null;saveDraft();state.to=id;state.from='';
+    $('#slabel').value='';$('#files').value='';$('#prog').textContent='';
+    renderAll();setTab('raport');
+  }
+});
+
+/* ---------- historia i kopia ---------- */
+function renderHistory(){
+  const L=$('#snaplist');
+  if(!snaps.length){L.innerHTML='<p class="empty">Brak odczytów.</p>';$('#matrix').innerHTML='';return}
+  L.innerHTML=[...seasons].reverse().map(se=>{const list=seasonSnaps(se.id);
+    return `<h3 class="sh">${esc(se.name)}${se===curSeason()?' (bieżące)':''}</h3>`+
+    (list.length?[...list].reverse().map(s=>`<div class="snap"><div><b>${esc(snapName(s))}</b><br><span class="muted">${s.members.length} graczy</span></div><button data-delsnap="${esc(s.id)}">Usuń</button></div>`).join('')
+      :`<p class="muted">Brak odczytów. ${seasons.length>1?`<button data-delseason="${esc(se.id)}">Usuń te mistrzostwa</button>`:''}</p>`)}).join('');
+  const sl=seasonSnaps(state.season);
+  if(!sl.length){$('#matrix').innerHTML='<p class="empty">Brak odczytów w wybranych mistrzostwach.</p>';return}
+  const cols=sl.slice(-6),latest=sl[sl.length-1];
+  const maps=cols.map(s=>new Map(s.members.map(m=>[norm(m.name),m.points])));
+  $('#matrix').innerHTML=`<div class="scroll"><table><thead><tr><th>Gracz</th>${cols.map(s=>`<th class="r">${esc(dd(s.date))}</th>`).join('')}</tr></thead><tbody>
+  ${latest.members.map(m=>`<tr><td>${esc(m.name)}</td>${maps.map((mp,i)=>{const v=mp.get(norm(m.name)),p=i?maps[i-1].get(norm(m.name)):undefined,d=v!=null&&p!=null?v-p:null;
+    return `<td class="r">${fmt(v)}${d!=null?`<br><small class="${d>=threshold?'pos':'neg'}">${sgn(d)}</small>`:''}</td>`}).join('')}</tr>`).join('')}
+  </tbody></table></div>`;
+}
+$('#snaplist').addEventListener('click',e=>{
+  const ds=e.target.closest('[data-delseason]');
+  if(ds){const id=ds.dataset.delseason;seasons=seasons.filter(s=>s.id!==id);ensureSeasons();renderAll();persist({action:'deleteSeason',id});return}
+  const b=e.target.closest('[data-delsnap]');if(!b)return;
+  if(b.dataset.armed!=='1'){b.dataset.armed='1';b.textContent='Na pewno usunąć?';setTimeout(()=>{if(b.isConnected){b.dataset.armed='';b.textContent='Usuń'}},4000);return}
+  const id=b.dataset.delsnap;snaps=snaps.filter(s=>s.id!==id);renderAll();persist({action:'deleteSnap',id});
+});
+$('#export').addEventListener('click',()=>{
+  const blob=new Blob([JSON.stringify({app:'jwa-monitor',version:2,threshold,seasons,snaps},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`sojusz-jwa-kopia-${today()}.json`;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  $('#impmsg').textContent='Pobrano plik z kopią.';
+});
+$('#import').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const data=JSON.parse(await f.text());
+    const list=Array.isArray(data)?data:data.snaps;
+    if(!Array.isArray(list))throw new Error('format');
+    let added=0;
+    for(const se of (Array.isArray(data.seasons)?data.seasons:[])){
+      if(se&&se.id&&!seasons.some(x=>x.id===se.id))seasons.push({id:String(se.id),name:String(se.name||'Mistrzostwa'),start:String(se.start||'')});
+    }
+    seasons.sort((a,b)=>String(a.start).localeCompare(String(b.start)));
+    for(const s of list){
+      if(!s||!s.date||!Array.isArray(s.members))continue;
+      const id=String(s.id||('s'+(s.createdAt||Date.now())));
+      if(snaps.some(x=>x.id===id))continue;
+      snaps.push({id,season:s.season?String(s.season):'',date:String(s.date),label:String(s.label||''),createdAt:+s.createdAt||Date.now(),
+        members:s.members.filter(m=>m&&m.name).map(m=>({name:String(m.name),role:String(m.role||''),lastOnline:String(m.lastOnline||''),points:+m.points||0}))});
+      added++;
+    }
+    sortSnaps();ensureSeasons();renderAll();
+    if(!await persist({action:'put',seasons,snaps})){$('#impmsg').textContent='Nie udało się zapisać we wspólnych danych.';e.target.value='';return}
+    $('#impmsg').textContent=added?`Wczytano ${added} odczyt(ów).`:'Wszystkie odczyty z tego pliku już tu są.';
+  }catch(err){$('#impmsg').textContent='To nie jest plik kopii z tej aplikacji.'}
+  e.target.value='';
+});
+
+function renderAll(){fillSelects();renderReport();renderHistory();renderReview()}
+renderAll();renderDb();
+setTab(location.hash.slice(1));
+if(remote){
+  $('#backupinfo').textContent='Dane są we wspólnym arkuszu Google, więc nie zginą razem z telefonem. Kopią w pliku możesz dodatkowo zabezpieczyć dane albo przenieść je do innej aplikacji.';
+  $('#syncbtn').addEventListener('click',refresh);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastRefresh>30000)refresh()});
+  refresh();
+}
+}
+</script>
+</body>
+</html>
